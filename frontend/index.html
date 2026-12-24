@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LinkGuard – is that UWB distance real?</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%232a4fe6'/%3E%3Cpath d='M9 9l14 14M23 9L9 23' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<canvas id="stars"></canvas>
+<svg class="ridge" viewBox="0 0 1440 220" preserveAspectRatio="none" aria-hidden="true">
+  <defs><linearGradient id="rg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2347"/><stop offset="1" stop-color="#070b1a"/></linearGradient></defs>
+  <path fill="url(#rg)" d="M0 220V150l90-30 70 20 110-60 80 40 120-50 90 55 130-70 110 60 90-25 120 55 100-40 130 50 90-30 100 35V220z"/>
+</svg>
+
+<div class="shell"><div class="window">
+  <aside class="side">
+    <div class="brand">
+      <svg viewBox="0 0 34 34" fill="none"><path d="M6 6l22 22M28 6L6 28" stroke="#4d7bff" stroke-width="5" stroke-linecap="round"/></svg>LinkGuard
+    </div>
+    <button class="nav on" data-view="check"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span><span>Check a link</span></button>
+    <button class="nav" data-view="batch"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></span><span>Batch upload</span></button>
+    <button class="nav" data-view="history"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></span><span>History</span></button>
+    <button class="nav" data-view="model"><span class="ic"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></span><span>The model</span></button>
+    <div class="grow"></div>
+    <a class="nav" href="/docs" target="_blank" rel="noopener"><span class="ic"><svg viewBox="0 0 24 24"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 6l-3 12"/></svg></span><span>API docs</span></a>
+    <div class="apistat"><i class="dot" id="apidot"></i><span id="apitxt">connecting…</span></div>
+  </aside>
+
+  <main class="main">
+    <!-- CHECK -->
+    <section class="view on" id="v-check">
+      <div class="top"><div class="crumbs"><span>Home</span><span>/</span><b>Check a link</b></div>
+        <div class="pillbar"><span class="chip" id="modelchip">model: –</span></div></div>
+      <h1>Can you trust that distance?<br><em>Find out in a second.</em></h1>
+      <p class="lede">Paste one UWB ranging reading and LinkGuard tells you whether the radio path was clear or blocked, so you know whether to believe the range.</p>
+      <div class="grid">
+        <div class="col">
+          <div class="card">
+            <div class="card-h"><h2>Measurement</h2><span class="sub">Values as reported by the DW1000 chip</span></div>
+            <div class="examples" id="examples"><span class="sub">Try a real reading:</span></div>
+            <form id="form" autocomplete="off"><div id="fgroups"></div>
+              <div class="fgroup"><span class="sub">Received pulse (optional, makes the verdict more accurate)</span>
+                <div class="cirbox"><div class="grow"><b id="cirstate">No pulse attached</b><br><small>Paste the 1016 CIR values, or load an example above</small></div>
+                  <button type="button" class="pill" id="cirpaste">Paste</button><button type="button" class="pill" id="circlear" hidden>Remove</button></div></div>
+              <div class="row"><button class="btn" id="go" type="submit">Check this link</button><button type="button" class="btn ghost" id="reset">Reset</button><span class="sub err" id="ferr"></span></div>
+            </form>
+          </div>
+          <div class="card feature" id="result"><div class="placeholder"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg><b>Your verdict will appear here</b><span>Pick an example or enter a reading, then press “Check this link”.</span></div></div>
+        </div>
+        <div class="col">
+          <div class="card"><div class="card-h"><h2>Model</h2><span class="tag neutral" id="m-algo">–</span></div>
+            <div class="kpis"><div class="kpi"><b id="k-acc">–</b><span>accuracy (pulse)</span></div><div class="kpi"><b id="k-auc">–</b><span>ROC-AUC</span></div>
+              <div class="kpi"><b id="k-acc2">–</b><span>accuracy (no pulse)</span></div><div class="kpi"><b id="k-rows">–</b><span>training readings</span></div></div></div>
+          <div class="card"><div class="card-h"><h2>Activity</h2><span class="sub" id="a-total"></span></div>
+            <div class="split"><i class="a" id="a-los"></i><i class="b" id="a-nlos"></i></div>
+            <div class="row" style="justify-content:space-between"><span class="sub"><span class="tag los">clear</span> <b id="a-l">0</b></span><span class="sub"><span class="tag nlos">blocked</span> <b id="a-n">0</b></span></div></div>
+          <div class="card"><div class="card-h"><h2>Recent checks</h2></div><div class="list" id="recent"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BATCH -->
+    <section class="view" id="v-batch">
+      <div class="top"><div class="crumbs"><span>Home</span><span>/</span><b>Batch upload</b></div></div>
+      <h1>Screen a whole log<br><em>in one go.</em></h1>
+      <p class="lede">Upload a CSV with one reading per row (up to 5 000). Files from the public UWB dataset work as they are.</p>
+      <div class="card"><label class="drop" id="drop" tabindex="0"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg><br><b>Drop a CSV here or click to choose</b><br><span class="sub">Needs: RANGE, FP_IDX, FP_AMP1-3, STDEV_NOISE, CIR_PWR, MAX_NOISE, RXPACC. Add CIR0…CIR1015 for the pulse model.</span>
+        <input type="file" id="file" accept=".csv" hidden></label>
+        <p class="sub err" id="berr" style="margin-top:10px"></p></div>
+      <div id="bres" style="margin-top:20px"></div>
+    </section>
+
+    <!-- HISTORY -->
+    <section class="view" id="v-history">
+      <div class="top"><div class="crumbs"><span>Home</span><span>/</span><b>History</b></div><button class="chip" id="clearhist" style="cursor:pointer">Clear history</button></div>
+      <h1>Everything you've checked,<br><em>in one place.</em></h1>
+      <div class="card" style="margin-top:22px"><div class="scroll" style="max-height:540px"><table class="tbl"><thead><tr><th>When</th><th>Source</th><th>Range</th><th>Verdict</th><th>P(blocked)</th><th>Model</th><th>Tag</th></tr></thead><tbody id="htable"></tbody></table></div></div>
+    </section>
+
+    <!-- MODEL -->
+    <section class="view" id="v-model">
+      <div class="top"><div class="crumbs"><span>Home</span><span>/</span><b>The model</b></div></div>
+      <h1>What's under the hood,<br><em>and how well it works.</em></h1>
+      <p class="lede" id="mdesc"></p>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
+        <div class="card"><div class="card-h"><h2>Held-out test results</h2><span class="sub">20% of readings the model never saw</span></div><div class="kpis" id="mkpis"></div><div style="margin-top:16px" class="cm" id="mcm"></div></div>
+        <div class="card"><div class="card-h"><h2>What it looks at</h2><span class="sub">feature importance</span></div><div class="bars" id="mimp"></div></div>
+        <div class="card"><div class="card-h"><h2>Measured range by class</h2><span class="sub">they overlap, so range alone can't decide</span></div><svg id="mhist" viewBox="0 0 400 190" style="width:100%"></svg></div>
+      </div>
+    </section>
+  </main>
+</div></div>
+<div class="toast" id="toast"></div>
+<script src="/assets/app.js"></script>
+</body></html>
