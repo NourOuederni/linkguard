@@ -1,0 +1,50 @@
+# LinkGuard + Elasticsearch + Kibana.   docker compose up --build
+#  App       http://localhost:8000      Kibana  http://localhost:5601      Elasticsearch http://localhost:9200
+# DEV SETUP: security is switched off so everything works out of the box. Do NOT expose these ports publicly;
+# for production enable xpack.security and pass ES_USER/ES_PASSWORD (or ES_API_KEY) to the app.
+# Elasticsearch needs ~2 GB of free RAM (Linux: sudo sysctl -w vm.max_map_count=262144).
+services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.13.4
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    ports: ["9200:9200"]
+    volumes: ["es_data:/usr/share/elasticsearch/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:9200/_cluster/health | grep -qE '\"status\":\"(green|yellow)\"'"]
+      interval: 5s
+      retries: 40
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.13.4
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+    ports: ["5601:5601"]
+    depends_on:
+      elasticsearch: { condition: service_healthy }
+
+  app:
+    build: .
+    environment:
+      - ES_URL=http://elasticsearch:9200
+      - KIBANA_URL=http://localhost:5601        # address your browser uses (shown in the app's Live page)
+      - LINKGUARD_ENV=docker
+    ports: ["8000:8000"]
+    volumes:
+      - ./state:/state                          # database + logs (visible on the host, so retrain.py can read the observations)
+      - ./backend/artifacts:/app/backend/artifacts   # models: retrain.py on the host writes new versions here
+    depends_on:
+      elasticsearch: { condition: service_healthy }
+
+  elastic-setup:                                 # one-shot: index template + Kibana dashboard
+    build: .
+    working_dir: /app
+    command: ["python", "elastic/setup.py", "--es", "http://elasticsearch:9200", "--kibana", "http://kibana:5601"]
+    depends_on:
+      elasticsearch: { condition: service_healthy }
+    restart: "no"
+
+volumes:
+  es_data:
